@@ -2,11 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../models/article.dart';
 
 class NewsService {
   static const String _baseUrl = 'https://newsapi.org/v2';
-  static const String _apiKey = 'bb34c3a12f72455a9f47385d2c552e5c';
+  static late String _apiKey;
+
+  static Future<void> initialize() async {
+    _apiKey = dotenv.env['NEWS_API_KEY'] ?? '';
+    if (_apiKey.isEmpty) {
+      throw Exception('NEWS_API_KEY not found in environment variables');
+    }
+  }
 
   Future<List<Article>> fetchTopHeadlines() async {
     try {
