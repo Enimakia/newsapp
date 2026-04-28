@@ -149,7 +149,7 @@ class _NewsHomePageState extends State<NewsHomePage> {
             ),
             const SizedBox(width: 12),
             const Text(
-              'News Hub',
+              'NewsBizz',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
             ),
           ],

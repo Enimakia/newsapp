@@ -1,27 +1,493 @@
-# News App Code Documentation
+# News App - Complete Code Documentation
 
-This document provides detailed line-by-line explanations of all code files in the news application.
+This document explains every file, every line of code, and why it's used in the Flutter News App.
 
 ---
 
-## 📁 lib/models/article.dart
+## Table of Contents
+1. [Project Overview](#project-overview)
+2. [Directory Structure](#directory-structure)
+3. [pubspec.yaml](#pubspecyaml)
+4. [Environment Variables (.env)](#environment-variables-env)
+5. [lib/main.dart](#libmaindart)
+6. [lib/models/article.dart](#libmodelsarticledart)
+7. [lib/services/news_service.dart](#libservicesenewsservicedart)
+8. [lib/widgets/news_list.dart](#libwidgetsnewslistdart)
+9. [How It All Works Together](#how-it-all-works-together)
 
-### Purpose
-Defines the data model for news articles with JSON parsing capabilities.
+---
 
-### Line-by-Line Explanation
+## Project Overview
+
+**What is this app?**
+- A Flutter mobile application that displays the latest news articles
+- Fetches data from NewsAPI.org API
+- Allows users to browse news by category (General, Business, Entertainment, etc.)
+- Supports infinite scrolling (loads more articles as you scroll down)
+- Opens full articles in a browser when you tap on them
+
+**Technology Stack:**
+- **Framework:** Flutter (UI framework for cross-platform development)
+- **Language:** Dart (programming language used by Flutter)
+- **API:** NewsAPI.org (provides news data)
+- **Architecture Pattern:** Provider/Service pattern (separation of concerns)
+
+---
+
+## Directory Structure
+
+```
+newsapp/
+├── lib/                          # Main source code folder
+│   ├── main.dart                 # App entry point & UI logic
+│   ├── models/
+│   │   └── article.dart          # Data model for news articles
+│   ├── services/
+│   │   └── news_service.dart     # API calls to NewsAPI
+│   └── widgets/
+│       └── news_list.dart        # UI components for displaying news
+├── .env                          # Environment variables (API key) - NOT pushed to GitHub
+├── .env.example                  # Template for .env file
+├── pubspec.yaml                  # Project dependencies & configuration
+└── .gitignore                    # Files to exclude from git
+```
+
+**Why organize this way?**
+- **Separation of Concerns:** Each folder has a specific responsibility
+- **Models:** Data structures (Article)
+- **Services:** Business logic (API calls)
+- **Widgets:** UI components (screens and UI elements)
+- **Easy to Scale:** New features can be added without cluttering existing code
+
+---
+
+## pubspec.yaml
+
+This file is like the `package.json` in Node.js - it defines your project and its dependencies.
+
+```yaml
+name: newsapp
+description: "A new Flutter project."
+publish_to: 'none'
+```
+- **name:** The app's name
+- **description:** What the app does
+- **publish_to:** `'none'` means don't publish this to pub.dev (it's private)
+
+```yaml
+version: 1.0.0+1
+```
+- **1.0.0** = Major.Minor.Patch version (semantic versioning)
+- **+1** = Build number (used for app store versions)
+
+```yaml
+environment:
+  sdk: ^3.11.5
+```
+- **SDK Version:** Requires Dart version 3.11.5 or higher
+- **^** means "compatible with" (3.11.5 up to 4.0.0, but not 4.0.0 or higher)
+
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+```
+- **flutter:** The Flutter framework itself (required for any Flutter app)
+
+```yaml
+  cupertino_icons: ^1.0.8
+```
+- **cupertino_icons:** iOS-style icons (included by default in Flutter)
+- **Why:** For UI icons that work across iOS and Android
+
+```yaml
+  http: ^1.2.1
+```
+- **http:** Package for making HTTP requests to APIs
+- **Why:** Used in `news_service.dart` to fetch news data from NewsAPI
+
+```yaml
+  json_annotation: ^4.9.0
+```
+- **json_annotation:** Helps convert JSON responses to Dart objects
+- **Why:** The NewsAPI returns JSON, we need to convert it to Article objects
+
+```yaml
+  url_launcher: ^6.2.5
+```
+- **url_launcher:** Opens URLs in the default browser
+- **Why:** When user taps an article, this opens the full article in browser
+
+```yaml
+  flutter_dotenv: ^5.1.0
+```
+- **flutter_dotenv:** Loads environment variables from `.env` file
+- **Why:** Securely loads API key without hardcoding it in source code
+
+```yaml
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+```
+- **flutter_test:** Testing framework for Flutter
+- **Why:** Used for writing automated tests (not in this app yet, but good practice)
+
+```yaml
+  flutter_lints: ^6.0.0
+```
+- **flutter_lints:** Code quality checker
+- **Why:** Enforces Dart best practices and code style
+
+```yaml
+flutter:
+  uses-material-design: true
+  assets:
+    - .env
+```
+- **uses-material-design:** Use Material Design widgets (Google's design language)
+- **assets:** Files bundled with the app
+- **.env** must be included as an asset so `flutter_dotenv` can find it
+
+---
+
+## Environment Variables (.env)
+
+### `.env` file (Local only - NOT in GitHub)
+```
+NEWS_API_KEY=bb34c3a12f72455a9f47385d2c552e5c
+```
+- **NEWS_API_KEY:** Variable name (key)
+- **bb34c3a12f72455a9f47385d2c552e5c:** Your actual API key from newsapi.org
+- ⚠️ This file is in `.gitignore`, so it NEVER gets pushed to GitHub
+- **Why:** Keeps sensitive data (API keys) off public repositories
+
+### `.env.example` file (Template - included in GitHub)
+```
+NEWS_API_KEY=your_news_api_key_here
+```
+- Shows what variables are needed
+- Other developers copy this to `.env` and add their own API key
+- **Why:** Lets others know what they need to configure without exposing secrets
+
+### In `.gitignore`
+```
+.env
+```
+- Tells git to ignore `.env` file completely
+- Ensures API key never accidentally gets committed
+
+---
+
+## lib/main.dart
+
+This is where your app starts. Let me break down every line:
+
+### Imports Section
+```dart
+import 'package:flutter/material.dart';
+```
+- Imports Flutter's Material Design widgets
+- **Material Design:** Google's design system with buttons, cards, app bars, etc.
+- **Why:** Provides pre-built UI components following Material Design guidelines
+
+```dart
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+```
+- Imports the dotenv package
+- **Why:** Used to load environment variables from `.env` file
+
+```dart
+import 'models/article.dart';
+import 'services/news_service.dart';
+import 'widgets/news_list.dart';
+```
+- Import our custom files (Article model, NewsService, NewsList widget)
+- **Why:** Makes these classes available for use in main.dart
+
+### Main Function (App Entry Point)
+```dart
+Future<void> main() async {
+```
+- **Future:** Indicates this function is asynchronous (can wait for things)
+- **void:** Returns nothing
+- **async:** Allows using `await` keyword inside the function
+- **Why changed to Future:** Need to load `.env` file before starting the app
+
+```dart
+  WidgetsFlutterBinding.ensureInitialized();
+```
+- Initializes Flutter's widget binding system
+- **Why:** Must be done before any asynchronous operations in main()
+- **When to use:** Always required if you have async code in main()
+
+```dart
+  await dotenv.load(fileName: '.env');
+```
+- **await:** Waits for the `.env` file to be fully loaded
+- **dotenv.load():** Reads the `.env` file into memory
+- **Why:** Must happen BEFORE NewsService.initialize() so the API key is available
+
+```dart
+  await NewsService.initialize();
+```
+- **await:** Waits for NewsService to initialize
+- **Why:** This reads the API key from the loaded `.env` file and validates it
+- **Order matters:** Must happen AFTER `await dotenv.load()`
+
+```dart
+  runApp(const NewsApp());
+```
+- Starts the Flutter app with NewsApp widget as root
+- **const:** Compile-time constant (no need to recreate)
+- **Why:** Final step - everything is ready, now run the app
+
+### NewsApp Widget (Root Widget)
+```dart
+class NewsApp extends StatelessWidget {
+  const NewsApp({super.key});
+```
+- **StatelessWidget:** UI that never changes (no state management)
+- **const NewsApp():** Constructor that prevents rebuilding
+- **super.key:** Passes the key to parent class (Flutter internals)
+- **Why StatelessWidget:** App configuration doesn't change after startup
+
+```dart
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+```
+- **@override:** Tells Dart we're implementing a parent method
+- **build():** Required method in StatelessWidget that returns the UI
+- **BuildContext:** Current position in the widget tree
+- **MaterialApp:** Root widget that provides Material Design features
+
+```dart
+      title: 'News App',
+```
+- Sets the app name shown in recent apps and app switcher
+
+```dart
+      theme: ThemeData(
+        colorScheme: .fromSeed(seedColor: Colors.blue),
+        useMaterial3: true,
+      ),
+```
+- **theme:** Defines colors, fonts, etc. for the entire app
+- **colorScheme.fromSeed():** Generates color scheme based on seed color
+- **seedColor: Colors.blue:** Uses blue as the primary color
+- **useMaterial3:** Uses Material Design 3 (latest design system)
+- **Why:** Ensures consistent styling across all screens
+
+```dart
+      home: const NewsHomePage(),
+```
+- **home:** The first screen to show when app starts
+- **NewsHomePage:** Our custom screen with news articles
+- **const:** It's a constant (doesn't change)
+
+```dart
+      debugShowCheckedModeBanner: false,
+```
+- **debugShowCheckedModeBanner:** Removes the "DEBUG" banner in top-right
+- **false:** Don't show the banner
+- **Why:** Makes the app look cleaner during development
+
+### NewsHomePage (Main Screen)
+```dart
+class NewsHomePage extends StatefulWidget {
+  const NewsHomePage({super.key});
+
+  @override
+  State<NewsHomePage> createState() => _NewsHomePageState();
+}
+```
+- **StatefulWidget:** UI that changes over time (has state)
+- **Why StatefulWidget:** News list changes as user scrolls, categories change, etc.
+- **createState():** Creates the mutable state object
+- **_NewsHomePageState:** The actual state class (underscore = private)
+
+### _NewsHomePageState (State Logic)
+```dart
+class _NewsHomePageState extends State<NewsHomePage> {
+  final NewsService _newsService = NewsService();
+```
+- **final:** Variable that can't be changed after initialization
+- **_newsService:** Instance of NewsService to make API calls
+- **_:** Prefix means it's private (not accessible from other files)
+- **Why:** Creates one NewsService instance for the entire page
+
+```dart
+  final ScrollController _scrollController = ScrollController();
+```
+- **ScrollController:** Tracks scroll position in the list
+- **Why:** Used to detect when user scrolls to bottom (for infinite scroll)
+
+```dart
+  List<Article> _articles = [];
+```
+- **List<Article>:** List to store fetched articles
+- **= []:** Starts as empty list
+- **Why:** Stores articles from the API response
+
+```dart
+  bool _isLoading = false;
+  bool _isLoadingMore = false;
+  String? _error;
+```
+- **_isLoading:** Whether initial news is loading
+- **_isLoadingMore:** Whether loading more news (pagination)
+- **_error:** Error message if API call fails (can be null)
+- **Why:** Track different loading states for UI
+
+```dart
+  String _selectedCategory = 'general';
+  int _currentPage = 1;
+  bool _hasMore = true;
+```
+- **_selectedCategory:** Which news category is selected
+- **_currentPage:** Current page for pagination (page 1, 2, 3, etc.)
+- **_hasMore:** Whether there are more articles to load
+- **Why:** Track pagination and category state
+
+```dart
+  final List<String> _categories = [
+    'general',
+    'business',
+    'entertainment',
+    'health',
+    'science',
+    'sports',
+    'technology',
+  ];
+```
+- List of available news categories from NewsAPI
+- **Why:** Display these as tabs/buttons for user to choose from
+
+### Lifecycle Methods
+```dart
+  @override
+  void initState() {
+    super.initState();
+    _loadNews();
+    _scrollController.addListener(_onScroll);
+  }
+```
+- **initState():** Called when State is created (one time only)
+- **super.initState():** Calls parent's initState
+- **_loadNews():** Fetch initial news articles
+- **_scrollController.addListener():** Listen for scroll events
+- **Why:** Set up the page when it first loads
+
+```dart
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+```
+- **dispose():** Called when State is destroyed (cleanup)
+- **_scrollController.dispose():** Release scroll controller resources
+- **Why:** Prevent memory leaks by cleaning up resources
+
+### Scroll Listener
+```dart
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+```
+- **_scrollController.position.pixels:** Current scroll position in pixels
+- **maxScrollExtent:** Maximum scroll position (bottom of list)
+- **- 200:** Trigger 200 pixels before the actual bottom
+- **Why:** Start loading more articles before user reaches the very bottom
+
+```dart
+      if (!_isLoadingMore && _hasMore && !_isLoading) {
+        _loadMoreNews();
+      }
+```
+- **!_isLoadingMore:** Not currently loading more
+- **_hasMore:** Still more articles to load
+- **!_isLoading:** Not doing initial load
+- **Why:** Only load more if all conditions are right
+
+### Load News Function
+```dart
+  Future<void> _loadNews() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _currentPage = 1;
+      _hasMore = true;
+      _articles = [];
+    });
+```
+- **Future<void>:** Async function that returns nothing
+- **setState():** Tells Flutter to rebuild the UI with new values
+- Sets loading state, resets page to 1, clears articles
+- **Why:** Prepare UI for loading state
+
+```dart
+    try {
+      final articles = await _newsService.fetchNewsByCategory(
+        _selectedCategory,
+        page: _currentPage,
+      );
+```
+- **try:** Catch any errors that might occur
+- **await:** Wait for API call to complete
+- **fetchNewsByCategory():** Calls the API service
+- **_selectedCategory:** Which category to fetch
+- **page:** Which page of results to fetch
+- **Why:** Fetch articles with error handling
+
+```dart
+      setState(() {
+        _articles = articles;
+        _isLoading = false;
+        _hasMore = articles.length >= 20;
+      });
+```
+- **setState():** Rebuild UI with new articles
+- **_hasMore = articles.length >= 20:** Check if API returned full page (more available)
+- **Why:** Update UI to show loaded articles
+
+```dart
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+```
+- **catch:** If any error occurs
+- Sets error message and stops loading
+- **Why:** Handle errors gracefully and show user an error message
+
+---
+
+## lib/models/article.dart
+
+This file defines the structure of a news article.
 
 ```dart
 class Article {
-  final String title;           // Line 4: Article headline/title
-  final String description;       // Line 5: Brief article description
-  final String url;              // Line 6: Full URL to article
-  final String urlToImage;       // Line 7: Image URL for article thumbnail
-  final String publishedAt;       // Line 8: Publication timestamp
-  final String source;           // Line 9: News source name
-  final String author;            // Line 10: Article author name
+  final String title;
+  final String description;
+  final String url;
+  final String urlToImage;
+  final String publishedAt;
+  final String source;
+  final String author;
+```
+- **class Article:** Defines what an article contains
+- **final:** These fields can't be changed after creation
+- **String:** Text data type
+- Each field represents a property from the NewsAPI response
+- **Why:** Provides a type-safe way to work with article data
 
-  Article({                     // Line 12: Constructor with required parameters
+```dart
+  Article({
     required this.title,
     required this.description,
     required this.url,
@@ -30,24 +496,660 @@ class Article {
     required this.source,
     required this.author,
   });
+```
+- **Constructor:** Creates a new Article instance
+- **required:** Each parameter must be provided when creating an Article
+- **this.title:** Assigns the parameter value to the field
+- **Why:** Ensures all articles have the required data
 
-  factory Article.fromJson(Map<String, dynamic> json) {  // Line 22: JSON factory constructor
-    return Article(              // Line 23: Create Article from JSON
-      title: json['title'] ?? 'No title',           // Line 24: Handle null titles
-      description: json['description'] ?? 'No description', // Line 25: Handle null descriptions
-      url: json['url'] ?? '',                       // Line 26: Handle null URLs
-      urlToImage: json['urlToImage'] ?? '',           // Line 27: Handle null image URLs
-      publishedAt: json['publishedAt'] ?? '',           // Line 28: Handle null dates
-      source: json['source']?['name'] ?? 'Unknown', // Line 29: Extract source name safely
-      author: json['author'] ?? 'Unknown',             // Line 30: Handle null authors
+```dart
+  factory Article.fromJson(Map<String, dynamic> json) {
+```
+- **factory:** Creates an instance in a special way (not default constructor)
+- **fromJson():** Method name indicating it creates from JSON data
+- **Map<String, dynamic>:** Dictionary with string keys and any type values
+- **Why:** Convert API's JSON response to Article object
+
+```dart
+    return Article(
+      title: json['title'] ?? 'No title',
+      description: json['description'] ?? 'No description',
+      url: json['url'] ?? '',
+      urlToImage: json['urlToImage'] ?? '',
+      publishedAt: json['publishedAt'] ?? '',
+      source: json['source']?['name'] ?? 'Unknown',
+      author: json['author'] ?? 'Unknown',
     );
-  }
-}
+```
+- **json['title']:** Get value from JSON dictionary
+- **??:** Null coalescing operator - use right side if left side is null
+- **'No title':** Default value if json['title'] is null
+- **json['source']?['name']:** Safe navigation - only access ['name'] if source exists
+- **Why:** Convert JSON to Article, handling missing fields gracefully
+
+---
+
+## lib/services/news_service.dart
+
+This file handles all communication with the NewsAPI.
+
+### Imports
+```dart
+import 'dart:async';
+```
+- **dart:async:** For Future and TimeoutException
+- **Why:** Handle async operations and timeouts
+
+```dart
+import 'dart:convert';
+```
+- **dart:convert:** For json.decode() to parse JSON
+- **Why:** Convert JSON string to Dart objects
+
+```dart
+import 'dart:io';
+```
+- **dart:io:** For SocketException (network errors)
+- **Why:** Catch network-related errors
+
+```dart
+import 'package:http/http.dart' as http;
+```
+- **http:** Package for making HTTP requests
+- **as http:** Creates an alias so we write `http.get()` instead of long names
+- **Why:** Make HTTP requests to the API
+
+```dart
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+```
+- Load environment variables
+- **Why:** Access API key from `.env` file
+
+```dart
+import '../models/article.dart';
+```
+- Import Article model
+- **Why:** Return List<Article> from methods
+
+### Class and Static Variables
+```dart
+class NewsService {
+  static const String _baseUrl = 'https://newsapi.org/v2';
+```
+- **static:** Belongs to the class, not individual instances
+- **const:** Compile-time constant (value never changes)
+- **_baseUrl:** Base URL for all API calls
+- **Why:** Don't repeat URL in every method
+
+```dart
+  static late String _apiKey;
+```
+- **late:** Will be initialized later (not at startup)
+- **_apiKey:** Stores the API key from .env
+- **Why:** Can't initialize until .env is loaded
+
+### Initialize Method
+```dart
+  static Future<void> initialize() async {
+    _apiKey = dotenv.env['NEWS_API_KEY'] ?? '';
+```
+- **static:** Can be called without creating NewsService instance
+- **Future<void>:** Async function returning nothing
+- **dotenv.env['NEWS_API_KEY']:** Get the API key from .env
+- **??:** Use empty string if not found
+- **Why:** Load and validate API key before making requests
+
+```dart
+    if (_apiKey.isEmpty) {
+      throw Exception('NEWS_API_KEY not found in environment variables');
+    }
+```
+- **isEmpty:** Check if string is empty
+- **throw Exception():** Stop app and show error
+- **Why:** Fail immediately if API key is missing (don't make invalid requests)
+
+### Fetch Top Headlines
+```dart
+  Future<List<Article>> fetchTopHeadlines() async {
+    try {
+      final url = '$_baseUrl/top-headlines?country=us&apiKey=$_apiKey';
+```
+- **Future<List<Article>>:** Returns a list of Articles eventually
+- **try:** Catch any errors
+- **final url:** Build the complete URL
+- **${}:** String interpolation (insert variables into string)
+- **top-headlines:** NewsAPI endpoint
+- **country=us:** Only US news
+- **apiKey=$_apiKey:** Authentication
+- **Why:** Build URL with all required parameters
+
+```dart
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 15));
+```
+- **await http.get():** Make HTTP GET request and wait for response
+- **Uri.parse():** Convert string to URI object
+- **.timeout():** Stop waiting after 15 seconds
+- **Duration(seconds: 15):** 15 second timeout
+- **Why:** Make HTTP request with timeout to prevent hanging forever
+
+```dart
+      if (response.statusCode == 200) {
+```
+- **statusCode:** HTTP response status
+- **200:** Success status (OK)
+- **Why:** Only process response if request succeeded
+
+```dart
+        final Map<String, dynamic> data = json.decode(response.body);
+```
+- **json.decode():** Convert JSON string to Dart Map
+- **response.body:** The JSON response from API
+- **Map<String, dynamic>:** Dictionary with string keys, any type values
+- **Why:** Parse JSON response into usable Dart object
+
+```dart
+        final List<dynamic> articles = data['articles'];
+```
+- **data['articles']:** Get the 'articles' array from JSON
+- **List<dynamic>:** List of items (unknown type)
+- **Why:** Extract articles from API response
+
+```dart
+        return articles.map((article) => Article.fromJson(article)).toList();
+```
+- **map():** Transform each item in list
+- **(article) =>:** For each article, do this
+- **Article.fromJson():** Convert JSON to Article object
+- **.toList():** Convert to List
+- **Why:** Convert list of JSON objects to list of Article objects
+
+```dart
+      } else {
+        throw Exception(
+          'HTTP Error: ${response.statusCode} - ${response.body}',
+        );
+      }
+```
+- **else:** If status code is NOT 200
+- **throw Exception():** Stop and show error
+- **${response.statusCode}:** Include error code and response body
+- **Why:** Handle failed HTTP requests
+
+### Error Handling
+```dart
+    } on SocketException {
+      throw Exception(
+        'Network error: Unable to connect to the server. Please check your internet connection.',
+      );
+```
+- **on SocketException:** If network error occurs (no internet, host unreachable)
+- **throw:** Re-throw as readable error message
+- **Why:** Handle network failures gracefully
+
+```dart
+    } on TimeoutException {
+      throw Exception('Request timeout: The server took too long to respond.');
+    } catch (e) {
+      throw Exception('Failed to fetch news: $e');
+    }
+```
+- **on TimeoutException:** If request takes too long (>15 seconds)
+- **catch (e):** Any other error
+- **Why:** Provide specific error messages for different failure types
+
+### Fetch by Category
+```dart
+  Future<List<Article>> fetchNewsByCategory(
+    String category, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+```
+- **String category:** Which category to fetch
+- **int page = 1:** Optional parameter, defaults to 1 (first page)
+- **int pageSize = 20:** Items per page (optional)
+- **{}:** Named parameters (can be omitted or provided in any order)
+- **Why:** Fetch specific category of news with pagination
+
+The rest of this method is identical to `fetchTopHeadlines()` but adds category and pagination parameters to the URL.
+
+---
+
+## lib/widgets/news_list.dart
+
+This file contains the UI widgets for displaying news.
+
+### NewsList Widget
+```dart
+class NewsList extends StatelessWidget {
+  final List<Article> articles;
+  final ScrollController? scrollController;
+```
+- **StatelessWidget:** Doesn't change (just displays data)
+- **List<Article>:** List of articles to display
+- **ScrollController?:** Optional scroll controller (? means can be null)
+- **Why:** Simple widget just for rendering articles
+
+```dart
+  const NewsList({super.key, required this.articles, this.scrollController});
+```
+- **const:** Can be created as constant
+- **required this.articles:** Must provide articles
+- **this.scrollController:** Optional scroll controller
+- **Why:** Constructor to initialize widget
+
+```dart
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+```
+- **ListView.builder:** Efficient list widget that builds items on demand
+- **Why:** Can handle thousands of articles without memory issues
+
+```dart
+      controller: scrollController,
+      itemCount: articles.length,
+      itemBuilder: (context, index) {
+        final article = articles[index];
+        return NewsCard(article: article);
+      },
+```
+- **controller:** Attach the scroll controller
+- **itemCount:** Total number of items
+- **itemBuilder:** Function to build each item
+- **index:** Position in list (0, 1, 2, etc.)
+- **NewsCard:** Widget to display single article
+- **Why:** Render each article as a NewsCard
+
+### NewsCard Widget (Individual Article)
+```dart
+class NewsCard extends StatelessWidget {
+  final Article article;
+
+  const NewsCard({super.key, required this.article});
+```
+- **StatelessWidget:** Card doesn't change
+- **article:** The article to display
+- **Why:** Display single article in card format
+
+```dart
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.all(8.0),
+```
+- **Card:** Material Design card widget (raised container)
+- **margin:** Space around the card (8 pixels on all sides)
+- **Why:** Standard Material Design for list items
+
+```dart
+      child: InkWell(
+        onTap: () => _launchURL(article.url),
+        borderRadius: BorderRadius.circular(8.0),
+```
+- **InkWell:** Makes card tappable with ripple effect
+- **onTap:** Function called when card is tapped
+- **_launchURL():** Opens the article URL in browser
+- **article.url:** URL of the full article
+- **borderRadius:** Rounded corners for ripple effect
+- **Why:** Allow user to tap and read full article
+
+```dart
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+```
+- **Column:** Vertical layout (stacks widgets vertically)
+- **crossAxisAlignment.start:** Align items to the left
+- **Why:** Vertical arrangement of article components
+
+### Article Image
+```dart
+            if (article.urlToImage.isNotEmpty)
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8.0),
+                ),
+```
+- **if:** Only show if image URL exists
+- **ClipRRect:** Clip child to rounded rectangle
+- **borderRadius.vertical:** Only top corners rounded
+- **Radius.circular(8.0):** 8 pixel radius
+- **Why:** Show article image with rounded top corners
+
+```dart
+                child: Image.network(
+                  article.urlToImage,
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+```
+- **Image.network:** Load image from URL
+- **height: 200:** Image height 200 pixels
+- **width: double.infinity:** Full width
+- **fit: BoxFit.cover:** Crop to fill space (no stretching)
+- **Why:** Display article thumbnail image
+
+```dart
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      height: 200,
+                      color: Colors.grey[300],
+                      child: const Center(
+                        child: Icon(Icons.image_not_supported, size: 50),
+                      ),
+                    );
+                  },
+```
+- **errorBuilder:** If image fails to load, show this instead
+- **Container:** Gray placeholder box
+- **Icon:** Shows image icon
+- **Why:** Graceful fallback if image URL is broken
+
+### Article Info
+```dart
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+```
+- **Padding:** Add space inside card (16 pixels)
+- **Why:** Breathing room around text
+
+```dart
+                  Text(
+                    article.source,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey[600],
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+```
+- **article.source:** News source name (CNN, BBC, etc.)
+- **fontSize: 12:** Small text
+- **color: Colors.grey[600]:** Gray color
+- **fontWeight.w500:** Medium weight (between normal and bold)
+- **Why:** Show source name in small gray text
+
+```dart
+                  const SizedBox(height: 8),
+```
+- **SizedBox:** Empty box to create spacing
+- **height: 8:** 8 pixels of vertical space
+- **Why:** Separate sections vertically
+
+```dart
+                  Text(
+                    article.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+```
+- **article.title:** Article headline
+- **fontSize: 16:** Larger text
+- **fontWeight.bold:** Bold for emphasis
+- **maxLines: 2:** Maximum 2 lines
+- **overflow.ellipsis:** Add "..." if text is too long
+- **Why:** Prominent article title
+
+```dart
+                  Text(
+                    article.description,
+                    style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+```
+- **article.description:** Article summary
+- **fontSize: 14:** Medium text size
+- **maxLines: 3:** Maximum 3 lines
+- **Why:** Preview of article content
+
+### Meta Information
+```dart
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+```
+- **Row:** Horizontal layout
+- **spaceBetween:** Spread items to opposite ends
+- **Why:** Show author on left, date on right
+
+```dart
+                      Expanded(
+                        child: Text(
+                          article.author,
+                          ...
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+```
+- **Expanded:** Take available space
+- **article.author:** Who wrote the article
+- **overflow.ellipsis:** Truncate if too long
+- **Why:** Show author name (might be long)
+
+```dart
+                      Text(
+                        _formatDate(article.publishedAt),
+                        ...
+                      ),
+```
+- **_formatDate():** Convert timestamp to "2 hours ago" format
+- **Why:** Show relative time (more intuitive than full timestamp)
+
+### URL Launcher
+```dart
+  Future<void> _launchURL(String url) async {
+    try {
+      final uri = Uri.parse(url);
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+```
+- **_launchURL():** Open URL in default browser
+- **Uri.parse():** Convert string to URI
+- **launchUrl():** Open in external app (browser)
+- **externalApplication:** Use system browser, not in-app browser
+- **Why:** Open full article outside of app
+
+```dart
+    } catch (e) {
+      debugPrint('Could not launch $url: $e');
+    }
+```
+- **catch:** If URL opening fails
+- **debugPrint():** Print to console for debugging
+- **Why:** Don't crash if URL opens fails
+
+### Date Formatting
+```dart
+  String _formatDate(String dateString) {
+    try {
+      final date = DateTime.parse(dateString);
+      final now = DateTime.now();
+      final difference = now.difference(date);
+```
+- **DateTime.parse():** Convert ISO string to DateTime
+- **DateTime.now():** Current time
+- **difference:** Time elapsed since article published
+- **Why:** Calculate how long ago the article was published
+
+```dart
+      if (difference.inDays > 0) {
+        return '${difference.inDays} day${difference.inDays == 1 ? '' : 's'} ago';
+```
+- **inDays:** Number of days difference
+- **== 1 ? '' : 's':** Add "s" to "day" if plural
+- **Why:** Show "1 day ago" vs "2 days ago" correctly
+
+```dart
+      } else if (difference.inHours > 0) {
+        return '${difference.inHours} hour${difference.inHours == 1 ? '' : 's'} ago';
+      } else if (difference.inMinutes > 0) {
+        return '${difference.inMinutes} minute${difference.inMinutes == 1 ? '' : 's'} ago';
+      } else {
+        return 'Just now';
+      }
+```
+- Similar logic for hours and minutes
+- **'Just now':** If less than 1 minute
+- **Why:** Show humanly readable time (better UX than "2026-04-28 14:30:00")
+
+```dart
+    } catch (e) {
+      return dateString;
+    }
+```
+- **catch:** If date parsing fails
+- **return dateString:** Show original string instead of crashing
+- **Why:** Graceful fallback
+
+---
+
+## How It All Works Together
+
+### User Flow:
+1. **App Starts** → `main()` is called
+   - `WidgetsFlutterBinding.ensureInitialized()` → Initialize Flutter
+   - `await dotenv.load()` → Load `.env` file (API key loaded from disk)
+   - `await NewsService.initialize()` → Validate API key
+   - `runApp(const NewsApp())` → Start UI
+
+2. **NewsApp Builds** → `NewsHomePage` is created
+   - `_NewsHomePageState.initState()` is called
+   - `_loadNews()` makes first API call
+
+3. **API Call Flow**:
+   - `_loadNews()` → calls `NewsService.fetchNewsByCategory()`
+   - `fetchNewsByCategory()` builds URL with API key
+   - Makes HTTP request to NewsAPI
+   - Gets JSON response
+   - Converts JSON to `List<Article>`
+   - Returns to `_loadNews()`
+
+4. **UI Update**:
+   - `setState()` is called with articles
+   - UI rebuilds with `NewsList` widget
+   - `NewsList` builds a `ListView.builder`
+   - Each article is rendered as a `NewsCard`
+
+5. **User Scrolls**:
+   - `_scrollController.addListener(_onScroll)` detects scroll
+   - When 200 pixels from bottom, `_loadMoreNews()` is called
+   - Fetches next page (page 2) of articles
+   - Appends to existing list
+   - UI updates with more articles
+
+6. **User Taps Article**:
+   - `NewsCard.onTap()` is called
+   - `_launchURL(article.url)` opens URL in browser
+   - User reads full article outside app
+
+### Data Flow Diagram:
+```
+API Key (newsapi.org)
+        ↓
+   .env file
+        ↓
+   flutter_dotenv
+        ↓
+   NewsService._apiKey
+        ↓
+   fetchNewsByCategory()
+        ↓
+   HTTP GET Request
+        ↓
+   JSON Response
+        ↓
+   Article.fromJson()
+        ↓
+   List<Article>
+        ↓
+   _NewsHomePageState._articles
+        ↓
+   NewsList Widget
+        ↓
+   ListView.builder
+        ↓
+   NewsCard Widget (repeated for each article)
+        ↓
+   User sees articles on screen
 ```
 
-**Key Features:**
-- Null-safe JSON parsing with fallback values
-- Immutable data structure with final fields
+### Why This Architecture?
+
+**Separation of Concerns:**
+- **Models** (article.dart): Data structure
+- **Services** (news_service.dart): Business logic (API calls)
+- **Widgets** (news_list.dart): UI presentation
+- **Main**: Orchestration
+
+**Benefits:**
+- Easy to test (can test API logic separately from UI)
+- Easy to modify (change API? Only change news_service.dart)
+- Easy to reuse (NewsService can be used in multiple screens)
+- Professional structure (scale to larger apps)
+
+---
+
+## Key Concepts Explained
+
+### Async/Await
+- **async:** Indicates function does time-consuming work
+- **await:** Pause and wait for async operation to complete
+- **Why:** Don't freeze UI while waiting for API response
+
+### State Management
+- **setState():** Tells Flutter "data changed, rebuild UI"
+- **_isLoading:** Flag to show loading spinner
+- **_articles:** Store fetched data
+- **Why:** UI must update when data changes
+
+### Try/Catch/Finally
+- **try:** Code that might throw error
+- **catch:** Handle specific error types
+- **finally:** Code that runs regardless
+- **Why:** Don't let errors crash the app
+
+### Null Safety
+- **String?:** Can be String or null
+- **??:** Use right side if left side is null
+- **?.:** Safe navigation (only access if not null)
+- **Why:** Prevent "null reference" crashes
+
+---
+
+## Common Questions
+
+**Q: Why use flutter_dotenv instead of hardcoding?**
+A: Security. API keys are secret and shouldn't be in version control.
+
+**Q: Why use StatefulWidget instead of just using setState?**
+A: StatefulWidget is the Flutter standard for managing state properly.
+
+**Q: Why call dispose()?**
+A: Clean up resources to prevent memory leaks.
+
+**Q: Why use factory constructor in Article?**
+A: Standard way to convert JSON to objects in Dart.
+
+**Q: Why infinite scroll instead of pagination buttons?**
+A: Better UX. User scrolls naturally without clicking "Next".
+
+---
+
+## Next Steps to Improve
+
+1. **Add Provider/Riverpod:** Better state management than setState
+2. **Add Local Caching:** Save articles locally so app works offline
+3. **Add Search:** Search articles by keywords
+4. **Add Favorites:** Bookmark articles
+5. **Add Tests:** Unit tests for services, widget tests for UI
+6. **Add Dark Mode:** Theme switching
+7. **Improve Error UI:** Better error screens instead of just text
+8. **Add Pull-to-Refresh:** Refresh news by pulling down
 - Factory pattern for JSON deserialization
 
 ---
